@@ -1,0 +1,44 @@
+[
+  {
+    "id": "six-classes-nutrients",
+    "question": "What are the six classes of nutrients required by the human body?",
+    "expected_pages": [46, 47],
+    "expected_keywords": ["carbohydrates", "lipids", "proteins", "water", "vitamins", "minerals"],
+    "expected_file": "human-nutrition-text.pdf"
+  },
+  {
+    "id": "minerals-table-1-1",
+    "question": "According to Table 1.1, what are the major functions of molybdenum, fluoride, and selenium?",
+    "expected_pages": [51],
+    "expected_keywords": ["molybdenum", "coenzyme", "fluoride", "selenium", "antioxidant"],
+    "expected_file": "human-nutrition-text.pdf"
+  },
+  {
+    "id": "vitamins-water-fat-soluble",
+    "question": "Which vitamins are water-soluble versus fat-soluble and what does vitamin B12 do?",
+    "expected_pages": [52, 53],
+    "expected_keywords": ["cobalamin", "b12", "fat-soluble", "antioxidant", "blood clotting"],
+    "expected_file": "human-nutrition-text.pdf"
+  },
+  {
+    "id": "macrominerals-vs-trace",
+    "question": "What is the difference between macrominerals and trace minerals?",
+    "expected_pages": [50, 51, 52],
+    "expected_keywords": ["macrominerals", "trace", "milligrams", "calcium", "iron"],
+    "expected_file": "human-nutrition-text.pdf"
+  },
+  {
+    "id": "micronutrients-energy",
+    "question": "Do micronutrients provide energy or calories, and how do they assist enzymes?",
+    "expected_pages": [50],
+    "expected_keywords": ["micronutrients", "calories", "cofactors", "coenzymes", "enzymes"],
+    "expected_file": "human-nutrition-text.pdf"
+  },
+  {
+    "id": "sodium-potassium-chloride",
+    "question": "Which macro minerals are responsible for fluid balance and nerve transmission?",
+    "expected_pages": [51],
+    "expected_keywords": ["sodium", "potassium", "chloride", "fluid balance", "nerve transmission"],
+    "expected_file": "human-nutrition-text.pdf"
+  }
+]
