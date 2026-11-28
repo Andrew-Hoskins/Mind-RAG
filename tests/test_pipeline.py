@@ -77,7 +77,7 @@ def test_end_to_end_pipeline_ingest_and_query() -> None:
     pipeline = MindPipeline(
         settings=settings,
         parser=_FakeParser(),  # type: ignore[arg-type]
-        chunker=RecursiveTokenChunker(chunk_size=500, chunk_overlap=75),
+        chunker=RecursiveTokenChunker(chunk_size=500, chunk_overlap=75, min_chunk_tokens=0),
         embedder=_FakeEmbedder(),
         vectorstore=store,
         llm=_FakeLLM(),
@@ -148,7 +148,7 @@ def test_ingestion_idempotency_skip_and_delete_before_upsert(tmp_path: Path) -> 
     pipeline = MindPipeline(
         settings=Settings(_env_file=None),
         parser=parser,  # type: ignore[arg-type]
-        chunker=RecursiveTokenChunker(chunk_size=500, chunk_overlap=75),
+        chunker=RecursiveTokenChunker(chunk_size=500, chunk_overlap=75, min_chunk_tokens=0),
         embedder=_FakeEmbedder(),
         vectorstore=store,
         llm=_FakeLLM(),
@@ -199,7 +199,7 @@ def test_ingest_directory_isolates_per_file_errors(tmp_path: Path) -> None:
     pipeline = MindPipeline(
         settings=Settings(_env_file=None),
         parser=_FlakyParser(),  # type: ignore[arg-type]
-        chunker=RecursiveTokenChunker(chunk_size=500, chunk_overlap=75),
+        chunker=RecursiveTokenChunker(chunk_size=500, chunk_overlap=75, min_chunk_tokens=0),
         embedder=_FakeEmbedder(),
         vectorstore=store,
         llm=_FakeLLM(),
@@ -211,3 +211,70 @@ def test_ingest_directory_isolates_per_file_errors(tmp_path: Path) -> None:
     assert by_name["bad.md"]["status"].startswith("error:")
     assert by_name["good.md"]["status"] == "indexed"
     assert store.stats()["points_count"] == 1
+
+
+def test_reingest_failure_keeps_previous_version(tmp_path: Path) -> None:
+    """If embedding crashes mid re-ingest, the previously indexed version must survive."""
+    import pytest
+
+    from mind.ingestion.parser import compute_doc_id
+
+    doc_file = tmp_path / "book.md"
+    doc_file.write_text("v1", encoding="utf-8")
+
+    class _FileParser:
+        def parse(self, source: str | Path) -> ParsedDocument:
+            p = Path(source)
+            return ParsedDocument(
+                metadata=DocumentMetadata(
+                    doc_id=compute_doc_id(str(p.resolve()), path=p),
+                    source=str(p.resolve()),
+                    filename=p.name,
+                    file_type="md",
+                    title="Book",
+                ),
+                elements=[
+                    DocumentElement(
+                        content=f"{p.read_text(encoding='utf-8')} content about nutrition.",
+                        element_type="text",
+                        headings=["Intro"],
+                    )
+                ],
+            )
+
+    class _FlakyEmbedder(_FakeEmbedder):
+        fail = False
+
+        def embed_documents(self, texts: list[str]) -> list[list[float]]:
+            if self.fail:
+                raise RuntimeError("simulated crash during embedding")
+            return super().embed_documents(texts)
+
+    embedder = _FlakyEmbedder()
+    store = QdrantVectorStore(collection_name="test_crash", vector_size=1024, in_memory=True)
+    pipeline = MindPipeline(
+        settings=Settings(_env_file=None),
+        parser=_FileParser(),  # type: ignore[arg-type]
+        chunker=RecursiveTokenChunker(chunk_size=500, chunk_overlap=75, min_chunk_tokens=0),
+        embedder=embedder,
+        vectorstore=store,
+        llm=_FakeLLM(),
+    )
+
+    pipeline.ingest_file(doc_file)
+    original_ids = {c["id"] for c in store.get_chunks(limit=100)}
+    assert len(original_ids) == 1
+
+    # File changes, then embedding crashes: old version must still be fully indexed.
+    doc_file.write_text("v2", encoding="utf-8")
+    embedder.fail = True
+    with pytest.raises(RuntimeError):
+        pipeline.ingest_file(doc_file)
+    assert {c["id"] for c in store.get_chunks(limit=100)} == original_ids
+
+    # Retry succeeds: new version replaces old one with no leftovers.
+    embedder.fail = False
+    assert pipeline.ingest_file(doc_file)["status"] == "indexed"
+    new_ids = {c["id"] for c in store.get_chunks(limit=100)}
+    assert len(new_ids) == 1
+    assert new_ids != original_ids

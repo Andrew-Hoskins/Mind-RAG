@@ -156,6 +156,7 @@ class MindPipeline:
         self.chunker = chunker or RecursiveTokenChunker(
             chunk_size=self.settings.chunk_size_tokens,
             chunk_overlap=self.settings.chunk_overlap_tokens,
+            min_chunk_tokens=self.settings.min_chunk_tokens,
             encoding_name=self.settings.tiktoken_encoding,
         )
         self.embedder: Embedder = embedder or BGEEmbedder(
@@ -209,8 +210,9 @@ class MindPipeline:
 
         Idempotent by default:
         - When `skip_existing=True`, skips unchanged files/slices already present in Qdrant.
-        - Before upserting, deletes any stale chunks for the same `doc_id` (and same `source`
-          for full-document ingests) so modified documents never leave orphaned chunks behind.
+        - Crash-safe updates: new chunks are embedded and upserted *first*; only afterwards are
+          stale chunks for the same `doc_id` (and same `source` for full-document ingests)
+          removed, so an interrupted re-ingest never leaves the document missing.
         """
         source_str = str(source)
         source_path = (
@@ -256,11 +258,8 @@ class MindPipeline:
 
         chunks = self.chunker.chunk_document(parsed)
 
-        # Delete-before-upsert prevents orphaned chunks when an updated file shrinks.
-        if page_range is None and parsed.metadata.source:
-            self.vectorstore.delete_source(parsed.metadata.source)
-        self.vectorstore.delete_document(parsed.metadata.doc_id)
-
+        # 1) Embed and upsert the new version first. If anything fails or is interrupted
+        #    here, the previously indexed version is still fully intact in Qdrant.
         if chunks:
             texts_for_index = [c.contextual_text for c in chunks]
             embeddings = self.embedder.embed_documents(texts_for_index)
@@ -270,6 +269,15 @@ class MindPipeline:
                 embeddings,
                 sparse_embeddings=sparse_embeddings,
             )
+
+        # 2) Only then remove stale chunks from earlier versions (e.g. an edited file that
+        #    now has fewer chunks, or a changed file whose content hash/doc_id changed).
+        #    Page-slice ingests only clean up their own slice, never the whole source.
+        self.vectorstore.delete_stale_chunks(
+            keep_ids=[c.chunk_id for c in chunks],
+            doc_id=parsed.metadata.doc_id,
+            source=parsed.metadata.source if page_range is None else None,
+        )
 
         return _ingest_summary(
             doc_id=parsed.metadata.doc_id,
@@ -352,9 +360,13 @@ class MindPipeline:
             query_vector=query_vector,
             sparse_query=sparse_query,
             top_k=fetch_k,
+            # Minimum BM25 score and relative cutoff; only applied in sparse mode.
             score_threshold=(
-                self.settings.score_threshold if score_threshold is None else score_threshold
+                self.settings.sparse_score_threshold
+                if score_threshold is None
+                else score_threshold
             ),
+            sparse_relative_threshold=self.settings.sparse_relative_threshold,
             filters=filters,
             search_mode=mode,
             prefetch_limit=max(self.settings.hybrid_prefetch_limit, fetch_k),

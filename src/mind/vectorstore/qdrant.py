@@ -13,6 +13,7 @@ from qdrant_client.models import (
     FilterSelector,
     Fusion,
     FusionQuery,
+    HasIdCondition,
     MatchAny,
     MatchValue,
     Modifier,
@@ -188,12 +189,20 @@ class QdrantVectorStore:
         sparse_query: SparseEmbedding | None = None,
         search_mode: SearchMode = "hybrid",
         prefetch_limit: int = 20,
+        sparse_relative_threshold: float = 0.0,
     ) -> list[SearchResult]:
-        """Run hybrid (dense + BM25 RRF), dense-only, or sparse-only (BM25) search."""
+        """Run hybrid (dense + BM25 RRF), dense-only, or sparse-only (BM25) search.
+
+        `score_threshold` (absolute BM25 floor) and `sparse_relative_threshold`
+        (drop hits with `score < ratio * max_score`) are applied to sparse search only.
+        Dense (cosine) and hybrid (rank-based RRF) scores live on different scales, so a
+        single threshold would mean something different in each mode.
+        """
         query_filter = _build_filter(filters)
-        threshold = score_threshold if score_threshold > 0 else None
+        sparse_threshold = score_threshold if score_threshold > 0 else None
         has_dense = query_vector is not None
         has_sparse = sparse_query is not None and not sparse_query.is_empty
+        used_sparse_only = False
 
         if search_mode == "dense":
             if not has_dense:
@@ -202,17 +211,18 @@ class QdrantVectorStore:
                 query=query_vector,  # type: ignore[arg-type]
                 using=DENSE_VECTOR_NAME,
                 top_k=top_k,
-                score_threshold=threshold,
+                score_threshold=None,
                 query_filter=query_filter,
             )
         elif search_mode == "sparse":
             if not has_sparse:
                 return []
+            used_sparse_only = True
             response = self._query_single(
                 query=_to_qdrant_sparse(sparse_query),  # type: ignore[arg-type]
                 using=SPARSE_VECTOR_NAME,
                 top_k=top_k,
-                score_threshold=threshold,
+                score_threshold=sparse_threshold,
                 query_filter=query_filter,
             )
         elif search_mode == "hybrid":
@@ -237,7 +247,7 @@ class QdrantVectorStore:
                     ],
                     query=FusionQuery(fusion=Fusion.RRF),
                     limit=top_k,
-                    score_threshold=threshold,
+                    score_threshold=None,
                     with_payload=True,
                 )
             elif has_dense:
@@ -246,15 +256,16 @@ class QdrantVectorStore:
                     query=query_vector,  # type: ignore[arg-type]
                     using=DENSE_VECTOR_NAME,
                     top_k=top_k,
-                    score_threshold=threshold,
+                    score_threshold=None,
                     query_filter=query_filter,
                 )
             elif has_sparse:
+                used_sparse_only = True
                 response = self._query_single(
                     query=_to_qdrant_sparse(sparse_query),  # type: ignore[arg-type]
                     using=SPARSE_VECTOR_NAME,
                     top_k=top_k,
-                    score_threshold=threshold,
+                    score_threshold=sparse_threshold,
                     query_filter=query_filter,
                 )
             else:
@@ -264,7 +275,16 @@ class QdrantVectorStore:
                 f"Unsupported search_mode '{search_mode}'. Use 'hybrid', 'dense', or 'sparse'."
             )
 
-        return [self._point_to_search_result(point) for point in response.points]
+        results = [self._point_to_search_result(point) for point in response.points]
+
+        # Relative BM25 pruning: drop tail hits scoring below ratio * max_score.
+        if used_sparse_only and sparse_relative_threshold > 0 and results:
+            max_score = max(r.score for r in results)
+            if max_score > 0:
+                cutoff = max_score * sparse_relative_threshold
+                results = [r for r in results if r.score >= cutoff]
+
+        return results
 
     def _delete_by_field(self, key: str, value: str) -> None:
         """Delete all points matching a single exact metadata field."""
@@ -295,6 +315,32 @@ class QdrantVectorStore:
     def delete_source(self, source: str) -> None:
         """Delete all chunks originating from a given source path or URL."""
         self._delete_by_field("source", source)
+
+    def delete_stale_chunks(
+        self,
+        *,
+        keep_ids: list[str],
+        doc_id: str | None = None,
+        source: str | None = None,
+    ) -> None:
+        """Delete chunks matching `doc_id` or `source` whose IDs are NOT in `keep_ids`.
+
+        Called after a successful upsert so leftovers from a previous version of a
+        document are removed without ever leaving the document missing from the index.
+        """
+        should: list[FieldCondition] = []
+        if doc_id:
+            should.append(FieldCondition(key="doc_id", match=MatchValue(value=doc_id)))
+        if source:
+            should.append(FieldCondition(key="source", match=MatchValue(value=source)))
+        if not should:
+            return
+
+        must_not = [HasIdCondition(has_id=keep_ids)] if keep_ids else None
+        self.client.delete(
+            collection_name=self.collection_name,
+            points_selector=FilterSelector(filter=Filter(should=should, must_not=must_not)),
+        )
 
     def get_chunks(
         self,

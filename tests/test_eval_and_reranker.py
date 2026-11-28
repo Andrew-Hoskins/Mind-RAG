@@ -98,7 +98,7 @@ def test_reranker_and_eval_metrics(tmp_path: Path) -> None:
     pipeline = MindPipeline(
         settings=Settings(_env_file=None),
         parser=_TwoSectionParser(),  # type: ignore[arg-type]
-        chunker=RecursiveTokenChunker(chunk_size=500, chunk_overlap=75),
+        chunker=RecursiveTokenChunker(chunk_size=500, chunk_overlap=75, min_chunk_tokens=0),
         embedder=_UniformEmbedder(),
         reranker=_KeywordReranker(),
         vectorstore=store,

@@ -5,7 +5,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any, Literal
 
-from pydantic import Field, computed_field
+from pydantic import AliasChoices, Field, computed_field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -69,9 +69,14 @@ class Settings(BaseSettings):
         description="Optional Hugging Face Hub token for authenticated model downloads",
     )
 
-    # Chunking settings (500 tokens, 15% overlap -> 75 tokens)
+    # Chunking settings (500 tokens, 15% overlap -> 75 tokens, min 50 tokens)
     chunk_size_tokens: int = Field(default=500, gt=0)
     chunk_overlap_ratio: float = Field(default=0.15, ge=0.0, lt=1.0)
+    min_chunk_tokens: int = Field(
+        default=50,
+        ge=0,
+        description="Merge non-table chunks smaller than this into an adjacent chunk (0 = disabled)",
+    )
     tiktoken_encoding: str = Field(default="cl100k_base")
 
     # Qdrant Vector Database settings
@@ -88,7 +93,30 @@ class Settings(BaseSettings):
 
     # Retrieval settings
     top_k: int = Field(default=5, gt=0)
-    score_threshold: float = Field(default=0.0, ge=0.0, le=1.0)
+    sparse_score_threshold: float = Field(
+        default=0.0,
+        ge=0.0,
+        # Old SCORE_THRESHOLD name still accepted for backward compatibility.
+        validation_alias=AliasChoices(
+            "sparse_score_threshold",
+            "SPARSE_SCORE_THRESHOLD",
+            "score_threshold",
+            "SCORE_THRESHOLD",
+        ),
+        description=(
+            "Minimum raw BM25 score for sparse search (0 = disabled). Not applied to dense "
+            "or hybrid search, whose scores use different scales. BM25 scores are unbounded."
+        ),
+    )
+    sparse_relative_threshold: float = Field(
+        default=0.4,
+        ge=0.0,
+        lt=1.0,
+        description=(
+            "Drop sparse BM25 results scoring below ratio * max_score (0 = disabled). "
+            "Adapts automatically to query length."
+        ),
+    )
     search_mode: Literal["hybrid", "dense", "sparse"] = Field(
         default="hybrid",
         description="Retrieval mode: hybrid (dense + BM25 RRF), dense, or sparse (BM25)",

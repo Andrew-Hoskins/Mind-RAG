@@ -102,6 +102,47 @@ def test_qdrant_upsert_search_filter_and_delete() -> None:
     assert len(filtered) == 1
     assert filtered[0].doc_id == "doc-a"
 
+    # Score threshold is ignored for dense and hybrid search (different score scales)...
+    assert len(store.search(_unit_vector(1024, 1), top_k=2, score_threshold=5.0, search_mode="dense")) == 2
+    hybrid_strict = store.search(
+        query_vector=_unit_vector(1024, 1),
+        sparse_query=bm25.embed_query("BGE-M3 1024"),
+        top_k=2,
+        score_threshold=5.0,
+        search_mode="hybrid",
+    )
+    assert len(hybrid_strict) >= 1
+
+    # ...but applied to sparse BM25 search, where values above 1.0 are valid.
+    sparse_q = bm25.embed_query("Docling PDF headings")
+    assert store.search(sparse_query=sparse_q, top_k=2, score_threshold=1000.0, search_mode="sparse") == []
+    assert len(store.search(sparse_query=sparse_q, top_k=2, score_threshold=0.01, search_mode="sparse")) == 1
+
+    # Relative BM25 threshold drops weak partial matches while keeping strong matches
+    chunk_c = DocumentChunk(
+        chunk_id=str(uuid.uuid4()),
+        doc_id="doc-c",
+        text="A generic PDF note without the other query terms.",
+        token_count=9,
+        chunk_index=0,
+        total_chunks=1,
+        element_type="text",
+        headings=["Misc"],
+        section_path="Misc",
+        page_numbers=[3],
+        source="/tmp/c.pdf",
+        filename="c.pdf",
+        file_type="pdf",
+        title="Doc C",
+    )
+    store.upsert_chunks([chunk_c], [_unit_vector(1024, 2)], sparse_embeddings=bm25.embed_documents([chunk_c.text]))
+    all_sparse = store.search(sparse_query=sparse_q, top_k=5, search_mode="sparse", sparse_relative_threshold=0.0)
+    pruned_sparse = store.search(sparse_query=sparse_q, top_k=5, search_mode="sparse", sparse_relative_threshold=0.4)
+    assert len(all_sparse) == 2
+    assert len(pruned_sparse) == 1
+    assert pruned_sparse[0].doc_id == "doc-a"
+    store.delete_document("doc-c")
+
     # Delete by doc_id
     store.delete_document("doc-b")
     assert store.stats()["points_count"] == 1

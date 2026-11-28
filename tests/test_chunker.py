@@ -10,8 +10,13 @@ def test_default_settings_chunk_overlap_is_15_percent() -> None:
     assert settings.chunk_size_tokens == 500
     assert settings.chunk_overlap_ratio == 0.15
     assert settings.chunk_overlap_tokens == 75
+    assert settings.min_chunk_tokens == 50
     assert settings.embedding_dim == 1024
     assert settings.search_mode == "hybrid"
+    assert settings.sparse_score_threshold == 0.0
+    assert settings.sparse_relative_threshold == 0.4
+    # BM25 thresholds above 1.0 are valid, and the legacy SCORE_THRESHOLD name still works.
+    assert Settings(_env_file=None, score_threshold=12.5).sparse_score_threshold == 12.5
 
 
 def test_chunker_respects_500_token_limit_and_preserves_metadata() -> None:
@@ -77,3 +82,84 @@ def test_chunker_respects_500_token_limit_and_preserves_metadata() -> None:
     assert table_chunks[0].section_path == "Mind Architecture > Benchmarks"
     assert table_chunks[0].page_numbers == [3]
     assert "| Recall@5 | 0.94 |" in table_chunks[0].text
+
+
+def test_chunker_attaches_table_captions_and_merges_tiny_fragments() -> None:
+    body_para = " ".join(
+        f"Nutrients support energy metabolism, tissue repair, and homeostasis ({i})."
+        for i in range(10)
+    )
+    table_md = "| Nutrient | Function |\n|---|---|\n| Protein | Tissue structure |"
+
+    parsed = ParsedDocument(
+        metadata=DocumentMetadata(
+            doc_id="doc-frag",
+            source="/docs/nutrition.pdf",
+            filename="nutrition.pdf",
+            file_type="pdf",
+            title="Nutrition",
+            page_count=3,
+            table_count=1,
+            heading_count=2,
+        ),
+        elements=[
+            # Tiny 6-token prose stub under its own heading -> should merge forward
+            DocumentElement(
+                content="Intro",
+                element_type="heading",
+                headings=["Nutrition", "Intro"],
+                page_numbers=[1],
+            ),
+            DocumentElement(
+                content="Key chapter overview note.",
+                element_type="text",
+                headings=["Nutrition", "Intro"],
+                page_numbers=[1],
+            ),
+            # Full prose section
+            DocumentElement(
+                content="Overview",
+                element_type="heading",
+                headings=["Nutrition", "Overview"],
+                page_numbers=[2],
+            ),
+            DocumentElement(
+                content=body_para,
+                element_type="text",
+                headings=["Nutrition", "Overview"],
+                page_numbers=[2],
+            ),
+            # Table caption right before table (even labeled as plain text) -> attaches to table
+            DocumentElement(
+                content="Table 1.3 Functions of Nutrients",
+                element_type="text",
+                headings=["Nutrition", "Overview"],
+                page_numbers=[3],
+            ),
+            DocumentElement(
+                content=table_md,
+                element_type="table",
+                headings=["Nutrition", "Overview"],
+                page_numbers=[3],
+            ),
+        ],
+    )
+
+    chunker = RecursiveTokenChunker(chunk_size=500, chunk_overlap=75, min_chunk_tokens=50)
+    chunks = chunker.chunk_document(parsed)
+
+    # Should produce exactly 2 chunks: merged prose chunk + table chunk with caption attached
+    assert len(chunks) == 2
+    assert chunks[0].element_type == "text"
+    assert "Key chapter overview note." in chunks[0].text
+    assert "Nutrients support energy metabolism" in chunks[0].text
+    assert chunks[0].page_numbers == [1, 2]
+
+    assert chunks[1].element_type == "table"
+    assert "Table 1.3 Functions of Nutrients" in chunks[1].text
+    assert "| Protein | Tissue structure |" in chunks[1].text
+    assert chunks[1].page_numbers == [3]
+
+    # Sequential indices and totals
+    assert [c.chunk_index for c in chunks] == [0, 1]
+    assert all(c.total_chunks == 2 for c in chunks)
