@@ -26,21 +26,33 @@ class CrossEncoderReranker:
         self,
         model_name: str = "BAAI/bge-reranker-v2-m3",
         device: str = "auto",
-        batch_size: int = 16,
+        batch_size: int = 32,
+        max_length: int = 512,
     ) -> None:
         self.model_name = model_name
         self.device = device
         self.batch_size = batch_size
+        self.max_length = max_length
         self._model: Any | None = None
 
     @property
     def model(self) -> Any:
-        """Lazily load the SentenceTransformers CrossEncoder."""
+        """Lazily load the SentenceTransformers CrossEncoder (fp16 on MPS/CUDA, capped length)."""
         if self._model is None:
+            import torch
             from sentence_transformers import CrossEncoder
 
             resolved_device = _resolve_device(self.device)
-            self._model = CrossEncoder(self.model_name, device=resolved_device)
+            model_kwargs: dict[str, Any] = {}
+            if resolved_device in ("mps", "cuda"):
+                model_kwargs["dtype"] = torch.float16
+
+            self._model = CrossEncoder(
+                self.model_name,
+                device=resolved_device,
+                max_length=self.max_length,
+                model_kwargs=model_kwargs or None,
+            )
         return self._model
 
     def rerank(

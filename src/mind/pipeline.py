@@ -170,6 +170,7 @@ class MindPipeline:
         self.reranker: Reranker = reranker or CrossEncoderReranker(
             model_name=self.settings.reranker_model,
             device=self.settings.embedding_device,
+            max_length=self.settings.reranker_max_length,
         )
         self.vectorstore = vectorstore or QdrantVectorStore(
             collection_name=self.settings.qdrant_collection,

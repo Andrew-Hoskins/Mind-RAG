@@ -141,6 +141,11 @@ class Settings(BaseSettings):
         gt=0,
         description="Number of candidates retrieved from Qdrant before cross-encoder reranking",
     )
+    reranker_max_length: int = Field(
+        default=512,
+        gt=0,
+        description="Max token length per (query, chunk) pair in the cross-encoder reranker",
+    )
 
     @computed_field
     @property
