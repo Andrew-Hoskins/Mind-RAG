@@ -9,5 +9,47 @@ services:
       - qdrant_storage:/qdrant/storage
     restart: unless-stopped
 
+  mind-api:
+    build: .
+    container_name: mind-api
+    ports:
+      - "8000:8000"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      QDRANT_URL: http://qdrant:6333
+      API_HOST: 0.0.0.0
+      API_PORT: "8000"
+      AUDIT_LOG_PATH: /app/data/audit_log.jsonl
+      ENABLE_QUERY_REWRITE: "true"
+      HF_HOME: /root/.cache/huggingface
+    volumes:
+      - ./data:/app/data
+      - ./Data:/app/Data
+      - ./evals:/app/evals:ro
+      - hf_cache:/root/.cache/huggingface
+    depends_on:
+      - qdrant
+    restart: unless-stopped
+
+  open-webui:
+    image: ghcr.io/open-webui/open-webui:main
+    container_name: mind-open-webui
+    ports:
+      - "3000:8080"
+    environment:
+      OPENAI_API_BASE_URL: http://mind-api:8000/v1
+      OPENAI_API_KEY: mind-local
+      ENABLE_OLLAMA_API: "false"
+      WEBUI_NAME: Mind RAG
+    volumes:
+      - open_webui_data:/app/backend/data
+    depends_on:
+      - mind-api
+    restart: unless-stopped
+
 volumes:
   qdrant_storage:
+  hf_cache:
+  open_webui_data:

@@ -471,5 +471,39 @@ def reset(
     console.print("[green]Qdrant collection reset successfully.[/green]")
 
 
+@app.command()
+def serve(
+    host: Annotated[
+        str | None,
+        typer.Option("--host", help="Host interface to bind (defaults to API_HOST setting)."),
+    ] = None,
+    port: Annotated[
+        int | None,
+        typer.Option("--port", help="Port to listen on (defaults to API_PORT setting)."),
+    ] = None,
+    reload: Annotated[
+        bool,
+        typer.Option("--reload", help="Enable auto-reload for local development."),
+    ] = False,
+) -> None:
+    """Launch the Mind FastAPI server (Web UI + OpenAI-compatible /v1 endpoints)."""
+    import uvicorn
+
+    from mind.config import get_settings
+
+    settings = get_settings()
+    bind_host = host or settings.api_host
+    bind_port = port or settings.api_port
+    console.print(
+        f"[bold cyan]Starting Mind API server on http://{bind_host}:{bind_port}[/bold cyan]"
+    )
+    uvicorn.run(
+        "mind.api.app:app",
+        host=bind_host,
+        port=bind_port,
+        reload=reload,
+    )
+
+
 if __name__ == "__main__":
     app()

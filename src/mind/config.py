@@ -147,6 +147,26 @@ class Settings(BaseSettings):
         description="Max token length per (query, chunk) pair in the cross-encoder reranker",
     )
 
+    # FastAPI server & audit settings
+    api_host: str = Field(
+        default="0.0.0.0",
+        description="Bind host for the Mind FastAPI server",
+    )
+    api_port: int = Field(
+        default=8000,
+        gt=0,
+        le=65535,
+        description="Bind port for the Mind FastAPI server",
+    )
+    audit_log_path: Path = Field(
+        default=Path("./data/audit_log.jsonl"),
+        description="Local JSONL audit log file recording all RAG queries and citations",
+    )
+    enable_query_rewrite: bool = Field(
+        default=True,
+        description="Rewrite multi-turn follow-up questions into standalone retrieval queries",
+    )
+
     @computed_field
     @property
     def chunk_overlap_tokens(self) -> int:
