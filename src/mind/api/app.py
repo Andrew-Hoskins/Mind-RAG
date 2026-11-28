@@ -393,10 +393,11 @@ def create_app(
     resolved_web_dir = web_dir or DEFAULT_WEB_DIR
     resolved_data_dir = data_dir or DEFAULT_DATA_DIR
     resolved_eval_cache = eval_cache_path or DEFAULT_EVAL_CACHE_PATH
+    boot_settings = settings or (pipeline.settings if pipeline is not None else get_settings())
 
     @asynccontextmanager
     async def lifespan(app_instance: FastAPI) -> AsyncIterator[None]:
-        active_settings = settings or (pipeline.settings if pipeline is not None else get_settings())
+        active_settings = boot_settings
         owns_pipeline = pipeline is None
         active_pipeline = pipeline if pipeline is not None else MindPipeline(settings=active_settings)
         active_audit = audit_logger or AuditLogger(active_settings.audit_log_path)
@@ -428,10 +429,10 @@ def create_app(
 
     app_instance.add_middleware(
         CORSMiddleware,
-        allow_origins=["*"],
+        allow_origins=boot_settings.cors_origins_list,
         allow_credentials=False,
-        allow_methods=["*"],
-        allow_headers=["*"],
+        allow_methods=["GET", "POST", "OPTIONS"],
+        allow_headers=["Content-Type", "Authorization", "Accept"],
     )
 
     app_instance.mount(

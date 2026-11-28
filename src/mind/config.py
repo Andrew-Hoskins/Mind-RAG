@@ -149,14 +149,18 @@ class Settings(BaseSettings):
 
     # FastAPI server & audit settings
     api_host: str = Field(
-        default="0.0.0.0",
-        description="Bind host for the Mind FastAPI server",
+        default="127.0.0.1",
+        description="Bind host for the Mind FastAPI server (127.0.0.1 for local dev; use 0.0.0.0 in Docker)",
     )
     api_port: int = Field(
         default=8000,
         gt=0,
         le=65535,
         description="Bind port for the Mind FastAPI server",
+    )
+    cors_origins: str = Field(
+        default="http://localhost:8000,http://127.0.0.1:8000,http://localhost:3000,http://127.0.0.1:3000",
+        description="Comma-separated list of allowed CORS origins",
     )
     audit_log_path: Path = Field(
         default=Path("./data/audit_log.jsonl"),
@@ -166,6 +170,12 @@ class Settings(BaseSettings):
         default=True,
         description="Rewrite multi-turn follow-up questions into standalone retrieval queries",
     )
+
+    @computed_field
+    @property
+    def cors_origins_list(self) -> list[str]:
+        """Parse comma-separated CORS origins into a clean list."""
+        return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
 
     @computed_field
     @property

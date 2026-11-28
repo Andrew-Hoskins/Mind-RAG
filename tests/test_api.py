@@ -268,10 +268,10 @@ def test_health_files_static_and_cors(tmp_path: Path) -> None:
         assert css_resp.status_code == 200
         assert "color: #fff" in css_resp.text
 
-        # CORS header present for local/Open WebUI origin
+        # CORS header present for local/Open WebUI origin (and not wildcard *)
         cors_resp = client.get("/api/health", headers={"Origin": "http://localhost:3000"})
         assert cors_resp.status_code == 200
-        assert cors_resp.headers.get("access-control-allow-origin") == "*"
+        assert cors_resp.headers.get("access-control-allow-origin") == "http://localhost:3000"
         assert cors_resp.json() == {
             "status": "ok",
             "collection": "test_api_docs",
@@ -750,3 +750,29 @@ def test_cli_serve_command_help() -> None:
     assert "--host" in result.output
     assert "--port" in result.output
     assert "--reload" in result.output
+
+
+def test_default_api_host_and_cors_restriction(tmp_path: Path) -> None:
+    """Server defaults to 127.0.0.1 and CORS only allows configured local origins."""
+    settings = Settings(_env_file=None)
+    assert settings.api_host == "127.0.0.1"
+    assert "*" not in settings.cors_origins_list
+    assert "http://localhost:8000" in settings.cors_origins_list
+    assert "http://localhost:3000" in settings.cors_origins_list
+
+    pipeline, _, _, _ = _build_test_pipeline(tmp_path)
+    app = create_app(
+        pipeline=pipeline,
+        settings=settings,
+        audit_logger=AuditLogger(tmp_path / "audit.jsonl"),
+        data_dir=tmp_path / "Data",
+        eval_cache_path=tmp_path / "last_eval.json",
+    )
+    with TestClient(app) as client:
+        allowed = client.get("/api/health", headers={"Origin": "http://localhost:3000"})
+        assert allowed.status_code == 200
+        assert allowed.headers.get("access-control-allow-origin") == "http://localhost:3000"
+
+        blocked = client.get("/api/health", headers={"Origin": "https://evil.example"})
+        assert blocked.status_code == 200
+        assert "access-control-allow-origin" not in blocked.headers

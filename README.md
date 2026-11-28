@@ -141,7 +141,7 @@ Set in `.env` (see [`.env.example`](.env.example) for all options):
 | `TOP_K` | `5` | Number of context chunks retrieved per query |
 | `ENABLE_RERANKER` | `false` | Enable `BAAI/bge-reranker-v2-m3` cross-encoder reranking by default |
 | `ENABLE_QUERY_REWRITE` | `true` | Rewrite multi-turn follow-up questions into standalone retrieval queries |
-| `API_PORT` | `8000` | FastAPI server port (`API_HOST` defaults to `0.0.0.0`) |
+| `API_PORT` | `8000` | FastAPI server port (`API_HOST` defaults to `127.0.0.1`; `CORS_ORIGINS` restricts allowed browser origins to local `:8000`/`:3000`) |
 | `AUDIT_LOG_PATH` | `./data/audit_log.jsonl` | Destination for JSONL chat audit logs |
 
 ---

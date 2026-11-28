@@ -40,8 +40,6 @@
     messages: [],           // [{ role: "user"|"assistant", content: string }]
     isStreaming: false,
     abortController: null,
-    isRunningEval: false,
-    lastEval: null,
     session: createEmptySession(),
   };
 
@@ -65,6 +63,7 @@
     clearScopeBtn: document.getElementById("clearScopeBtn"),
     searchModeControl: document.getElementById("searchModeControl"),
     rerankToggle: document.getElementById("rerankToggle"),
+    themeToggle: document.getElementById("themeToggle"),
 
     // Center chat
     chatViewport: document.getElementById("chatViewport"),
@@ -97,24 +96,6 @@
     indexedTokensVal: document.getElementById("indexedTokensVal"),
     embeddingModelVal: document.getElementById("embeddingModelVal"),
     vectorDimVal: document.getElementById("vectorDimVal"),
-
-    evalDetails: document.getElementById("evalDetails"),
-    evalSummaryPill: document.getElementById("evalSummaryPill"),
-    runEvalBtn: document.getElementById("runEvalBtn"),
-    evalSpinner: document.getElementById("evalSpinner"),
-    evalBtnLabel: document.getElementById("evalBtnLabel"),
-    evalEmptyState: document.getElementById("evalEmptyState"),
-    evalMetricsBody: document.getElementById("evalMetricsBody"),
-    hitAtKLabel: document.getElementById("hitAtKLabel"),
-    hitAtKVal: document.getElementById("hitAtKVal"),
-    hitAtKBar: document.getElementById("hitAtKBar"),
-    mrrAtKLabel: document.getElementById("mrrAtKLabel"),
-    mrrAtKVal: document.getElementById("mrrAtKVal"),
-    mrrAtKBar: document.getElementById("mrrAtKBar"),
-    keywordRecallVal: document.getElementById("keywordRecallVal"),
-    keywordRecallBar: document.getElementById("keywordRecallBar"),
-    evalLatencyVal: document.getElementById("evalLatencyVal"),
-    evalErrorMsg: document.getElementById("evalErrorMsg"),
 
     auditCountPill: document.getElementById("auditCountPill"),
     auditList: document.getElementById("auditList"),
@@ -586,54 +567,8 @@
     el.embeddingModelVal.title = embedModel;
     el.vectorDimVal.textContent = data.vector_size ? `${data.vector_size}d` : "1024d";
 
-    // 4. Eval Metrics
-    renderEvalMetrics(data.eval_metrics || null);
-
-    // 5. Recent Audit
+    // 4. Recent Audit
     renderAuditLog(Array.isArray(data.recent_audit) ? data.recent_audit : []);
-  }
-
-  function renderEvalMetrics(evalData) {
-    state.lastEval = evalData && typeof evalData === "object" ? evalData : null;
-
-    if (!evalData || typeof evalData !== "object") {
-      el.evalEmptyState.classList.remove("hidden");
-      el.evalMetricsBody.classList.add("hidden");
-      if (el.evalSummaryPill) {
-        el.evalSummaryPill.textContent = "Not run";
-        el.evalSummaryPill.title = "No cached evaluation";
-        el.evalSummaryPill.classList.remove("has-score", "is-running");
-      }
-      return;
-    }
-
-    el.evalEmptyState.classList.add("hidden");
-    el.evalMetricsBody.classList.remove("hidden");
-
-    const topK = evalData.top_k ?? 5;
-    const hitRatio = normalizeRatio(evalData.hit_at_k);
-    const mrrRatio = normalizeRatio(evalData.mrr_at_k);
-    const kwRatio = normalizeRatio(evalData.avg_keyword_recall);
-
-    if (el.evalSummaryPill) {
-      el.evalSummaryPill.textContent = formatCompactPercent(hitRatio);
-      el.evalSummaryPill.title = `Hit@${topK}: ${formatPercent(hitRatio)} · MRR@${topK}: ${mrrRatio.toFixed(3)}`;
-      el.evalSummaryPill.classList.remove("is-running");
-      el.evalSummaryPill.classList.add("has-score");
-    }
-
-    el.hitAtKLabel.textContent = `Hit@${topK}`;
-    el.hitAtKVal.textContent = formatPercent(hitRatio);
-    el.hitAtKBar.style.width = `${(hitRatio * 100).toFixed(1)}%`;
-
-    el.mrrAtKLabel.textContent = `MRR@${topK}`;
-    el.mrrAtKVal.textContent = mrrRatio.toFixed(3);
-    el.mrrAtKBar.style.width = `${(mrrRatio * 100).toFixed(1)}%`;
-
-    el.keywordRecallVal.textContent = formatPercent(kwRatio);
-    el.keywordRecallBar.style.width = `${(kwRatio * 100).toFixed(1)}%`;
-
-    el.evalLatencyVal.textContent = formatMs(evalData.avg_latency_ms);
   }
 
   function renderAuditLog(entries) {
@@ -675,50 +610,6 @@
         `;
       })
       .join("");
-  }
-
-  async function runEval() {
-    if (el.evalDetails) el.evalDetails.open = true;
-    if (state.isRunningEval) return;
-    state.isRunningEval = true;
-    el.runEvalBtn.disabled = true;
-    el.evalSpinner.classList.remove("hidden");
-    el.evalBtnLabel.textContent = "Running…";
-    el.evalErrorMsg.classList.add("hidden");
-    if (el.evalSummaryPill) {
-      el.evalSummaryPill.textContent = "Running…";
-      el.evalSummaryPill.title = "Running retrieval evaluation";
-      el.evalSummaryPill.classList.remove("has-score");
-      el.evalSummaryPill.classList.add("is-running");
-    }
-
-    try {
-      const res = await fetch("/api/eval", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          mode: state.searchMode,
-          rerank: state.rerank,
-          top_k: state.topK,
-        }),
-      });
-      if (!res.ok) {
-        const errBody = await res.text();
-        throw new Error(errBody || `HTTP ${res.status}`);
-      }
-      const metrics = await res.json();
-      renderEvalMetrics(metrics);
-      fetchStats();
-    } catch (err) {
-      renderEvalMetrics(state.lastEval);
-      el.evalErrorMsg.textContent = `Eval failed: ${err.message}`;
-      el.evalErrorMsg.classList.remove("hidden");
-    } finally {
-      state.isRunningEval = false;
-      el.runEvalBtn.disabled = false;
-      el.evalSpinner.classList.add("hidden");
-      el.evalBtnLabel.textContent = "Run Eval";
-    }
   }
 
   /* ========================================================================
@@ -1306,6 +1197,28 @@
       el.rerankToggle.setAttribute("aria-checked", String(state.rerank));
     });
 
+    // Light / Dark theme toggle
+    if (el.themeToggle) {
+      const syncThemeUI = (theme) => {
+        const isDark = theme === "dark";
+        document.documentElement.setAttribute("data-theme", isDark ? "dark" : "light");
+        el.themeToggle.setAttribute("aria-pressed", String(isDark));
+        el.themeToggle.title = isDark ? "Switch to light mode" : "Switch to dark mode";
+      };
+      const initialTheme = document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
+      syncThemeUI(initialTheme);
+
+      el.themeToggle.addEventListener("click", () => {
+        const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+        syncThemeUI(next);
+        try {
+          localStorage.setItem("mind_theme", next);
+        } catch {
+          // Ignore storage quota/privacy errors
+        }
+      });
+    }
+
     // Chat form submit / stop
     el.chatForm.addEventListener("submit", (evt) => {
       evt.preventDefault();
@@ -1325,18 +1238,6 @@
     });
 
     el.newChatBtn.addEventListener("click", startNewChat);
-    el.runEvalBtn.addEventListener("click", (evt) => {
-      evt.preventDefault();
-      evt.stopPropagation();
-      if (el.evalDetails) el.evalDetails.open = true;
-      runEval();
-    });
-    el.runEvalBtn.addEventListener("keyup", (evt) => {
-      if (evt.key === " " || evt.key === "Enter") {
-        evt.preventDefault();
-        evt.stopPropagation();
-      }
-    });
 
     // Mobile drawers
     if (el.toggleLeftBtn) el.toggleLeftBtn.addEventListener("click", () => openDrawer("left"));
