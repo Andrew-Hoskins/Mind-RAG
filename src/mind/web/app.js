@@ -41,15 +41,18 @@
     isStreaming: false,
     abortController: null,
     session: createEmptySession(),
+    rightCollapsed: false,
   };
 
   // DOM References
   const el = {
+    appShell: document.getElementById("appShell"),
     leftPanel: document.getElementById("leftPanel"),
     rightPanel: document.getElementById("rightPanel"),
     drawerBackdrop: document.getElementById("drawerBackdrop"),
     toggleLeftBtn: document.getElementById("toggleLeftBtn"),
     toggleRightBtn: document.getElementById("toggleRightBtn"),
+    collapseRightBtn: document.getElementById("collapseRightBtn"),
 
     // Left panel
     filesSubtitle: document.getElementById("filesSubtitle"),
@@ -1117,6 +1120,45 @@
     el.drawerBackdrop.classList.remove("visible");
   }
 
+  function isNarrowViewport() {
+    return window.matchMedia("(max-width: 960px)").matches;
+  }
+
+  function setRightCollapsed(collapsed, { persist = true } = {}) {
+    const isCollapsed = Boolean(collapsed);
+    state.rightCollapsed = isCollapsed;
+    if (el.appShell) {
+      el.appShell.classList.toggle("right-collapsed", isCollapsed);
+    }
+    if (el.rightPanel) {
+      el.rightPanel.setAttribute("aria-hidden", String(isCollapsed && !isNarrowViewport()));
+    }
+    if (el.collapseRightBtn) {
+      el.collapseRightBtn.setAttribute("aria-expanded", String(!isCollapsed));
+    }
+    if (el.toggleRightBtn) {
+      el.toggleRightBtn.setAttribute("aria-expanded", String(!isCollapsed));
+      el.toggleRightBtn.title = isCollapsed ? "Show stats panel" : "Collapse stats panel";
+    }
+    if (persist) {
+      try {
+        localStorage.setItem("mind_right_collapsed", isCollapsed ? "1" : "0");
+      } catch {
+        // Ignore storage quota/privacy errors
+      }
+    }
+  }
+
+  function restoreRightCollapsedState() {
+    let savedCollapsed = false;
+    try {
+      savedCollapsed = localStorage.getItem("mind_right_collapsed") === "1";
+    } catch {
+      savedCollapsed = false;
+    }
+    setRightCollapsed(savedCollapsed, { persist: false });
+  }
+
   /* ========================================================================
      Event Listeners & Boot
      ======================================================================== */
@@ -1239,13 +1281,41 @@
 
     el.newChatBtn.addEventListener("click", startNewChat);
 
-    // Mobile drawers
+    // Mobile drawers & collapsible right stats column
     if (el.toggleLeftBtn) el.toggleLeftBtn.addEventListener("click", () => openDrawer("left"));
-    if (el.toggleRightBtn) el.toggleRightBtn.addEventListener("click", () => openDrawer("right"));
+    if (el.toggleRightBtn) {
+      el.toggleRightBtn.addEventListener("click", () => {
+        if (isNarrowViewport()) {
+          if (el.rightPanel && el.rightPanel.classList.contains("drawer-open")) {
+            closeDrawers();
+          } else {
+            openDrawer("right");
+          }
+          return;
+        }
+        setRightCollapsed(!state.rightCollapsed);
+      });
+    }
     el.drawerBackdrop.addEventListener("click", closeDrawers);
+
+    if (el.collapseRightBtn) {
+      el.collapseRightBtn.addEventListener("click", () => {
+        if (isNarrowViewport()) {
+          closeDrawers();
+          return;
+        }
+        setRightCollapsed(true);
+      });
+    }
+    window.addEventListener("resize", () => {
+      if (el.rightPanel) {
+        el.rightPanel.setAttribute("aria-hidden", String(state.rightCollapsed && !isNarrowViewport()));
+      }
+    });
   }
 
   function init() {
+    restoreRightCollapsedState();
     bindEvents();
     renderSessionStats();
     fetchFiles();

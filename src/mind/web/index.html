@@ -14,7 +14,7 @@
     })();
   </script>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%232563eb'/%3E%3Cstop offset='100%25' stop-color='%237c3aed'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='9' fill='url(%23g)'/%3E%3Cpath d='M16 7a8 8 0 0 0-5.1 14.1c.5.4.9 1.1.9 1.8V24a1.5 1.5 0 0 0 1.5 1.5h5.4A1.5 1.5 0 0 0 20.2 24v-1.1c0-.7.4-1.4.9-1.8A8 8 0 0 0 16 7Z' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="/static/styles.css" />
+  <link rel="stylesheet" href="/static/styles.css?v=4" />
 </head>
 <body>
   <div class="ambient-bg" aria-hidden="true">
@@ -127,7 +127,7 @@
             </svg>
           </button>
 
-          <button class="icon-btn mobile-only" id="toggleRightBtn" type="button" title="Toggle stats dashboard" aria-label="Toggle stats dashboard">
+          <button class="icon-btn" id="toggleRightBtn" type="button" title="Collapse stats panel" aria-label="Toggle stats dashboard" aria-expanded="true" aria-controls="rightPanel">
             <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <line x1="18" y1="20" x2="18" y2="10"></line>
               <line x1="12" y1="20" x2="12" y2="4"></line>
@@ -198,22 +198,31 @@
     <!-- =========================================================
          RIGHT PANEL — STATS DASHBOARD
          ========================================================= -->
-    <aside class="panel panel-right" id="rightPanel" aria-label="Telemetry Dashboard">
-      <div class="panel-header">
-        <div class="panel-title-group">
-          <h2 class="panel-title">Stats</h2>
-          <p class="panel-subtitle" id="statsStatusText">Live RAG metrics</p>
+    <aside class="panel panel-right" id="rightPanel" aria-label="Telemetry Dashboard" aria-hidden="false">
+      <div class="panel-right-inner">
+        <div class="panel-header">
+          <div class="panel-title-group">
+            <h2 class="panel-title">Stats</h2>
+            <p class="panel-subtitle" id="statsStatusText">Live RAG metrics</p>
+          </div>
+          <div class="panel-header-actions">
+            <button class="icon-btn" id="refreshStatsBtn" type="button" title="Refresh stats" aria-label="Refresh stats">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="23 4 23 10 17 10"></polyline>
+                <polyline points="1 20 1 14 7 14"></polyline>
+                <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+              </svg>
+            </button>
+            <button class="icon-btn" id="collapseRightBtn" type="button" title="Collapse stats panel" aria-label="Collapse stats panel" aria-expanded="true" aria-controls="rightPanel">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="13 17 18 12 13 7"></polyline>
+                <polyline points="6 17 11 12 6 7"></polyline>
+              </svg>
+            </button>
+          </div>
         </div>
-        <button class="icon-btn" id="refreshStatsBtn" type="button" title="Refresh stats" aria-label="Refresh stats">
-          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <polyline points="23 4 23 10 17 10"></polyline>
-            <polyline points="1 20 1 14 7 14"></polyline>
-            <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
-          </svg>
-        </button>
-      </div>
 
-      <div class="panel-scroll stats-stack">
+        <div class="panel-scroll stats-stack">
         <!-- CARD 1: TOKENS USED -->
         <section class="stat-card">
           <div class="card-head">
@@ -307,10 +316,11 @@
             <div class="audit-empty">No queries logged yet.</div>
           </div>
         </details>
+        </div>
       </div>
     </aside>
   </div>
 
-  <script src="/static/app.js" defer></script>
+  <script src="/static/app.js?v=4" defer></script>
 </body>
 </html>

@@ -352,13 +352,19 @@ textarea {
   position: relative;
   z-index: 1;
   display: grid;
-  grid-template-columns: var(--left-width) minmax(0, 1fr) var(--right-width);
+  grid-template-columns: var(--left-width) minmax(0, 1fr) calc(var(--right-width) + 16px);
   grid-template-rows: minmax(0, 1fr);
-  gap: 16px;
+  column-gap: 0;
+  row-gap: 16px;
   height: 100vh;
   height: 100dvh;
   width: 100%;
   padding: 16px;
+  transition: grid-template-columns 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.app-shell.right-collapsed {
+  grid-template-columns: var(--left-width) minmax(0, 1fr) 0px;
 }
 
 .panel {
@@ -374,7 +380,60 @@ textarea {
 }
 
 .panel-center {
+  margin-left: 16px;
   background: var(--bg-panel-center);
+}
+
+.panel-right {
+  min-width: 0;
+  margin-left: 16px;
+  opacity: 1;
+  visibility: visible;
+  transition:
+    margin-left 0.25s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.2s ease,
+    border-color 0.2s ease,
+    box-shadow 0.2s ease,
+    background-color 0.2s ease,
+    visibility 0s linear 0s;
+}
+
+.panel-right-inner {
+  width: calc(var(--right-width) - 2px);
+  min-width: calc(var(--right-width) - 2px);
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.app-shell.right-collapsed .panel-right {
+  min-width: 0;
+  margin-left: 0;
+  opacity: 0;
+  border-width: 0;
+  border-color: transparent;
+  box-shadow: none;
+  pointer-events: none;
+  visibility: hidden;
+  transition:
+    margin-left 0.25s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.18s ease,
+    border-color 0.18s ease,
+    box-shadow 0.18s ease,
+    visibility 0s linear 0.25s;
+}
+
+.app-shell.right-collapsed .panel-right-inner {
+  transform: translateX(24px);
+}
+
+.panel-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
 }
 
 .panel-header {
@@ -1986,10 +2045,15 @@ textarea {
 }
 
 @media (max-width: 960px) {
-  .app-shell {
+  .app-shell,
+  .app-shell.right-collapsed {
     grid-template-columns: minmax(0, 1fr);
     padding: 8px;
     gap: 0;
+  }
+
+  .panel-center {
+    margin-left: 0;
   }
 
   .mobile-only {
@@ -2004,6 +2068,24 @@ textarea {
     width: min(316px, 86vw);
     z-index: 40;
     transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .panel-right,
+  .app-shell.right-collapsed .panel-right {
+    margin-left: 0;
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    border-width: 1px;
+    border-color: var(--border-subtle);
+    box-shadow: var(--panel-shadow);
+  }
+
+  .panel-right-inner,
+  .app-shell.right-collapsed .panel-right-inner {
+    width: 100%;
+    min-width: 0;
+    transform: none;
   }
 
   .panel-left {
