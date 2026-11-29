@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#f2f2f2" />
   <title>Mind — Local RAG Workspace</title>
   <script>
     (function () {
@@ -13,16 +14,10 @@
       } catch (e) {}
     })();
   </script>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%232563eb'/%3E%3Cstop offset='100%25' stop-color='%237c3aed'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='9' fill='url(%23g)'/%3E%3Cpath d='M16 7a8 8 0 0 0-5.1 14.1c.5.4.9 1.1.9 1.8V24a1.5 1.5 0 0 0 1.5 1.5h5.4A1.5 1.5 0 0 0 20.2 24v-1.1c0-.7.4-1.4.9-1.8A8 8 0 0 0 16 7Z' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="/static/styles.css?v=4" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232b6777'/%3E%3Cpath d='M16 7a8 8 0 0 0-5.1 14.1c.5.4.9 1.1.9 1.8V24a1.5 1.5 0 0 0 1.5 1.5h5.4A1.5 1.5 0 0 0 20.2 24v-1.1c0-.7.4-1.4.9-1.8A8 8 0 0 0 16 7Z' fill='none' stroke='%23ffffff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="/static/styles.css?v=5" />
 </head>
 <body>
-  <div class="ambient-bg" aria-hidden="true">
-    <div class="ambient-orb orb-blue"></div>
-    <div class="ambient-orb orb-violet"></div>
-    <div class="ambient-orb orb-indigo"></div>
-  </div>
-
   <div class="app-shell" id="appShell">
     <!-- Mobile backdrop for drawer panels -->
     <div class="drawer-backdrop" id="drawerBackdrop" aria-hidden="true"></div>
@@ -84,8 +79,8 @@
           <div class="brand-lockup">
             <div class="brand-logo" aria-hidden="true">
               <svg viewBox="0 0 28 28" width="20" height="20" fill="none">
-                <path d="M14 4C9.58 4 6 7.58 6 12c0 2.58 1.22 4.87 3.12 6.33.54.42.88 1.06.88 1.75V21a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2v-.92c0-.69.34-1.33.88-1.75A7.97 7.97 0 0 0 22 12c0-4.42-3.58-8-8-8Z" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-                <path d="M10.5 12.5c0-1.93 1.57-3.5 3.5-3.5m0 0c1.93 0 3.5 1.57 3.5 3.5m-3.5-3.5V16" stroke="white" stroke-width="2" stroke-linecap="round"/>
+                <path d="M14 4C9.58 4 6 7.58 6 12c0 2.58 1.22 4.87 3.12 6.33.54.42.88 1.06.88 1.75V21a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2v-.92c0-.69.34-1.33.88-1.75A7.97 7.97 0 0 0 22 12c0-4.42-3.58-8-8-8Z" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M10.5 12.5c0-1.93 1.57-3.5 3.5-3.5m0 0c1.93 0 3.5 1.57 3.5 3.5m-3.5-3.5V16" stroke="#ffffff" stroke-width="2" stroke-linecap="round"/>
               </svg>
             </div>
             <h1 class="brand-name">Mind</h1>
@@ -143,15 +138,9 @@
           <div class="welcome-state" id="welcomeState">
             <div class="welcome-emblem" aria-hidden="true">
               <svg viewBox="0 0 48 48" width="40" height="40" fill="none">
-                <circle cx="24" cy="24" r="22" stroke="url(#welcomeGrad)" stroke-width="1.5" stroke-opacity="0.45"/>
-                <path d="M24 11c-6.08 0-11 4.92-11 11 0 3.56 1.69 6.72 4.31 8.73.74.57 1.19 1.45 1.19 2.39V34.5a2.5 2.5 0 0 0 2.5 2.5h6a2.5 2.5 0 0 0 2.5-2.5v-1.38c0-.94.45-1.82 1.19-2.39A10.97 10.97 0 0 0 35 22c0-6.08-4.92-11-11-11Z" stroke="url(#welcomeGrad)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
-                <path d="M19.5 22.5a4.5 4.5 0 0 1 9 0M24 18v9" stroke="#c4b5fd" stroke-width="2.2" stroke-linecap="round"/>
-                <defs>
-                  <linearGradient id="welcomeGrad" x1="8" y1="8" x2="40" y2="40" gradientUnits="userSpaceOnUse">
-                    <stop stop-color="#60a5fa"/>
-                    <stop offset="1" stop-color="#a78bfa"/>
-                  </linearGradient>
-                </defs>
+                <circle cx="24" cy="24" r="22" stroke="var(--accent-tint, #c8d8e4)" stroke-width="1.5"/>
+                <path d="M24 11c-6.08 0-11 4.92-11 11 0 3.56 1.69 6.72 4.31 8.73.74.57 1.19 1.45 1.19 2.39V34.5a2.5 2.5 0 0 0 2.5 2.5h6a2.5 2.5 0 0 0 2.5-2.5v-1.38c0-.94.45-1.82 1.19-2.39A10.97 10.97 0 0 0 35 22c0-6.08-4.92-11-11-11Z" stroke="var(--accent-primary, #2b6777)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M19.5 22.5a4.5 4.5 0 0 1 9 0M24 18v9" stroke="var(--accent-secondary, #52ab98)" stroke-width="2" stroke-linecap="round"/>
               </svg>
             </div>
             <h2 class="welcome-title">Ask your knowledge base</h2>
@@ -321,6 +310,6 @@
     </aside>
   </div>
 
-  <script src="/static/app.js?v=4" defer></script>
+  <script src="/static/app.js?v=5" defer></script>
 </body>
 </html>

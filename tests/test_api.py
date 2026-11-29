@@ -263,6 +263,7 @@ def test_health_files_static_and_cors(tmp_path: Path) -> None:
         root_resp = client.get("/")
         assert root_resp.status_code == 200
         assert "Mind UI" in root_resp.text
+        assert root_resp.headers.get("cache-control") == "no-cache"
 
         css_resp = client.get("/static/styles.css")
         assert css_resp.status_code == 200

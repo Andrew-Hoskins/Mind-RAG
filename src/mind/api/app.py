@@ -456,7 +456,7 @@ def create_app(
         index_path = resolved_web_dir / "index.html"
         if not index_path.is_file():
             raise HTTPException(status_code=404, detail="Mind Web UI index.html not found.")
-        return FileResponse(index_path)
+        return FileResponse(index_path, headers={"Cache-Control": "no-cache"})
 
     # ------------------------------------------------------------------
     # OpenAI-Compatible Endpoints (for Open WebUI)

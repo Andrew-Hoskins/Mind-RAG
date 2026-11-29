@@ -1241,11 +1241,18 @@
 
     // Light / Dark theme toggle
     if (el.themeToggle) {
+      const themeMeta = document.querySelector('meta[name="theme-color"]');
       const syncThemeUI = (theme) => {
         const isDark = theme === "dark";
         document.documentElement.setAttribute("data-theme", isDark ? "dark" : "light");
         el.themeToggle.setAttribute("aria-pressed", String(isDark));
         el.themeToggle.title = isDark ? "Switch to light mode" : "Switch to dark mode";
+        if (themeMeta) {
+          const canvasColor = getComputedStyle(document.documentElement)
+            .getPropertyValue("--bg-canvas")
+            .trim();
+          themeMeta.setAttribute("content", canvasColor || (isDark ? "#111a1e" : "#f2f2f2"));
+        }
       };
       const initialTheme = document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
       syncThemeUI(initialTheme);
